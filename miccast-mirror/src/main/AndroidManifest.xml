@@ -9,7 +9,7 @@
         <package android:name="com.google.android.apps.chromecast.app" />
     </queries>
     <application
-        android:label="MicCast Live (test)"
+        android:label="MicCast Live Dx"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
