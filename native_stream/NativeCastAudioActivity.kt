@@ -112,26 +112,28 @@ class NativeCastAudioActivity : Activity() {
             }
             val codecName=MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(codecFormat)
                 ?: throw IllegalStateException("Pixel nie udostępnia kodera Opus przez MediaCodec")
-            encoder=MediaCodec.createByCodecName(codecName)
-            encoder.configure(codecFormat,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
-            encoder.start()
+            val enc=MediaCodec.createByCodecName(codecName)
+            encoder=enc
+            enc.configure(codecFormat,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
+            enc.start()
             show("Koder Opus: $codecName. Negocjuję Cast Streaming...")
             client=CastClient(host,castPort)
             client.connect()
             val agreement=client.startRealAudioStream()
             ssrc=agreement.senderSsrc
-            udp=DatagramSocket().apply { soTimeout=20 }
+            val sock=DatagramSocket().apply { soTimeout=20 }
+            udp=sock
             val peer=InetAddress.getByName(host)
-            val sock=udp
             val targetPort=agreement.udpPort
             show("ANSWER OK, UDP:$targetPort. Otwieram mikrofon...")
             val min=AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
             require(min>0) { "AudioRecord nie obsługuje 48 kHz" }
-            mic=AudioRecord(MediaRecorder.AudioSource.MIC,48000,AudioFormat.CHANNEL_IN_MONO,
+            val recorder=AudioRecord(MediaRecorder.AudioSource.MIC,48000,AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,max(min,1920*2))
-            check(mic.state == AudioRecord.STATE_INITIALIZED) { "Nie udało się otworzyć mikrofonu" }
-            mic.startRecording()
-            check(mic.recordingState==AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon nie rozpoczął nagrywania" }
+            mic=recorder
+            check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Nie udało się otworzyć mikrofonu" }
+            recorder.startRecording()
+            check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon nie rozpoczął nagrywania" }
 
             val mono=ByteArray(1920)   // 20ms mono at 48k
             val stereo=ByteArray(3840) // 20ms stereo
@@ -177,11 +179,11 @@ class NativeCastAudioActivity : Activity() {
             }
             fun drain() {
                 while(active.get()) {
-                    val out=encoder.dequeueOutputBuffer(info,0L)
+                    val out=enc.dequeueOutputBuffer(info,0L)
                     if(out==MediaCodec.INFO_TRY_AGAIN_LATER) break
                     if(out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
                     if(out<0) break
-                    val buffer=encoder.getOutputBuffer(out)
+                    val buffer=enc.getOutputBuffer(out)
                     if(buffer!=null && info.size>0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                         buffer.position(info.offset)
                         buffer.limit(info.offset+info.size)
@@ -189,25 +191,25 @@ class NativeCastAudioActivity : Activity() {
                         buffer.get(bytes)
                         sendOpus(bytes,info.presentationTimeUs)
                     }
-                    encoder.releaseOutputBuffer(out,false)
+                    enc.releaseOutputBuffer(out,false)
                 }
             }
 
             val started=SystemClock.elapsedRealtime()
             while(active.get()) {
-                val n=mic.read(mono,0,mono.size,AudioRecord.READ_BLOCKING)
+                val n=recorder.read(mono,0,mono.size,AudioRecord.READ_BLOCKING)
                 if(n!=mono.size) throw IllegalStateException("Niepełna ramka mikrofonu $n/${mono.size}")
                 for(i in 0 until 960) {
                     val low=mono[2*i];val high=mono[2*i+1]
                     stereo[4*i]=low;stereo[4*i+1]=high
                     stereo[4*i+2]=low;stereo[4*i+3]=high
                 }
-                val input=encoder.dequeueInputBuffer(100_000L)
+                val input=enc.dequeueInputBuffer(100_000L)
                 if(input>=0) {
-                    val dst=encoder.getInputBuffer(input) ?: throw IllegalStateException("Brak inputBuffer")
+                    val dst=enc.getInputBuffer(input) ?: throw IllegalStateException("Brak inputBuffer")
                     dst.clear()
                     dst.put(stereo)
-                    encoder.queueInputBuffer(input,0,stereo.size,inputCount*20_000L,0)
+                    enc.queueInputBuffer(input,0,stereo.size,inputCount*20_000L,0)
                     inputCount++
                 }
                 drain()
