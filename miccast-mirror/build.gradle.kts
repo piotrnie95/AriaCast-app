@@ -8,11 +8,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "pl.miccast.live"
+        applicationId = "pl.miccast.live.diag"
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1-experimental"
+        versionName = "0.2-diagnostic"
     }
 
     compileOptions {
