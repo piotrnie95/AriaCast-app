@@ -39,12 +39,15 @@ class LiveActivity : Activity() {
                 val recording = LiveMicService.isRunning
                 status.text = when {
                     error != null -> "BŁĄD: $error"
-                    recording -> "Mikrofon AKTYWNY"
+                    recording && LiveMicService.isMicUnmuted -> "MÓWISZ — mikrofon aktywny"
+                    recording -> "WYCISZONO — połączenie nadal aktywne"
                     else -> LiveMicService.stage
                 }
-                levelMeter.progress = if (recording) LiveMicService.audioLevel else 0
+                levelMeter.progress = if (recording && LiveMicService.isMicUnmuted)
+                    LiveMicService.audioLevel else 0
                 details.text = if (recording) {
-                    "Sygnał: ${LiveMicService.audioLevel}% | wejście: ${LiveMicService.readFrames} ramek | wyjście: ${LiveMicService.writeFrames} ramek\nWyjście MEDIA: ${LiveMicService.outputDevice}"
+                    "Sygnał: ${LiveMicService.audioLevel}% | wejście: ${LiveMicService.readFrames} ramek | wyjście: ${LiveMicService.writeFrames} ramek\nWyjście MEDIA: ${LiveMicService.outputDevice}" +
+                        if (!LiveMicService.isMicUnmuted) "\nMikrofon nie nagrywa. Wysyłana jest cisza." else ""
                 } else {
                     if (error != null) "Powyżej widać przyczynę zatrzymania usługi."
                     else "Po uruchomieniu mów do mikrofonu: wskaźnik powinien reagować."
@@ -87,13 +90,14 @@ class LiveActivity : Activity() {
         details = info("Poziom sygnału pojawi się po włączeniu mikrofonu.", 14f)
         root.addView(details)
 
-        action("START — mikrofon + Google Home") {
+        action("1. START — mikrofon + Google Home (pierwszy raz)") {
             startMicrophone(openHome = true)
         }
-        action("Mikrofon ON (bez Google Home)") {
-            startMicrophone(openHome = false)
+        action("2. MÓW / WYCISZ — bez rozłączania Nesta") {
+            if (LiveMicService.isRunning) toggleMicrophone()
+            else startMicrophone(openHome = false)
         }
-        action("STOP — wyłącz mikrofon") {
+        action("ZAKOŃCZ SESJĘ — całkowicie wyłącz") {
             stopMicrophone()
         }
         action("Otwórz Google Home — wybierz głośnik") {
@@ -103,9 +107,9 @@ class LiveActivity : Activity() {
             playTestTone()
         }
 
-        root.addView(info("PIERWSZE POŁĄCZENIE: START → w Google Home wybierz Kitchen/Bathroom → Przesyłaj dźwięk → wybierz MicCast i potwierdź zgodę Androida. To ostatnie wymaga ręcznego potwierdzenia.", 15f))
-        root.addView(info("KOLEJNE KOMUNIKATY: dopóki Google Home nadal przesyła dźwięk, używaj tylko Mikrofon ON i STOP (albo kafelka MicCast w szybkich ustawieniach). Nie trzeba ponownie wybierać głośnika.", 15f))
-        root.addView(info("Jeżeli transmisja zakończy się całkowicie, otwórz Google Home ponownie. Android nie udostępnia publicznego API do automatycznego zatwierdzenia przechwytywania audio.", 14f))
+        root.addView(info("PIERWSZE POŁĄCZENIE: START → Google Home → Kitchen/Bathroom → Przesyłaj dźwięk → tylko ta aplikacja → zatwierdź. To nadal wymaga ręcznych kroków.", 15f))
+        root.addView(info("POTEM: MÓW / WYCISZ albo kafelek szybkich ustawień. Wyciszenie zatrzymuje nagrywanie mikrofonu, ale wysyła ciszę, by Google Home nie utracił sesji. Możesz nadawać kolejne komunikaty bez ponownego łączenia.", 15f))
+        root.addView(info("WAŻNE: połączenie i ciche odtwarzanie pozostają włączone nawet przy wyciszonym mikrofonie. Zużywa to energię. Zakończ sesję, gdy nie potrzebujesz interkomu, a następnie zatrzymaj Cast w Google Home.", 14f))
         root.addView(info("To nie jest zwykłe odtwarzanie WAV. Google Home może przesyłać dźwięk z wyjścia multimedialnego systemu innym protokołem. Ten tryb jest eksperymentalny i wymaga testu na Nest.", 13f))
         root.addView(info("Ważne: przed rozpoczęciem transmisji usłyszysz swój mikrofon także w głośniku telefonu. Po rozpoczęciu przesyłania Google Home powinien skierować dźwięk na wybrany Nest. Jeśli telefon zacznie piszczeć, natychmiast zatrzymaj mikrofon.", 13f, Color.rgb(135, 57, 0)))
 
@@ -126,13 +130,17 @@ class LiveActivity : Activity() {
     private fun handleTileAction(entry: Intent?) {
         if (entry?.getBooleanExtra(EXTRA_TOGGLE_FROM_TILE, false) != true) return
         entry.removeExtra(EXTRA_TOGGLE_FROM_TILE)
-        if (LiveMicService.isRunning) stopMicrophone()
+        if (LiveMicService.isRunning) toggleMicrophone()
         else startMicrophone(openHome = false)
+    }
+
+    private fun toggleMicrophone() {
+        startService(Intent(this, LiveMicService::class.java).setAction(LiveMicService.ACTION_TOGGLE_MIC))
     }
 
     private fun stopMicrophone() {
         startService(Intent(this, LiveMicService::class.java).setAction(LiveMicService.ACTION_STOP))
-        status.text = "Wyłączanie mikrofonu…"
+        status.text = "Zamykanie sesji…"
     }
 
     private fun startMicrophone(openHome: Boolean) {
