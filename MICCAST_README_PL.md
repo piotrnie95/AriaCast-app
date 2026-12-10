@@ -1,4 +1,4 @@
-# MicCast 1.1 — mikrofon Android → Google Nest / Chromecast
+# MicCast 1.2 — mikrofon Android → Google Nest / Chromecast
 
 **MicCast** to aplikacja do krótkich komunikatów na głośniki i grupy Google Cast, zbudowana na bazie otwartego [AriaCast](https://github.com/AriaCast/AriaCast-app). Nie wymaga Google Home, przechwytywania całego ekranu ani utrzymywania aktywnej transmisji między komunikatami.
 
@@ -8,7 +8,7 @@
 2. Dotknij głośnika lub grupy na liście. Nadawanie uruchamia się automatycznie (przy pierwszym użyciu Android prosi o dostęp do mikrofonu).
 3. Powiedz komunikat i naciśnij **STOP**. MicCast zwalnia mikrofon i kończy sesję Cast.
 
-Wersja 1.1 ma wyszukiwarkę, ulubione i ostatnio używane urządzenia. Przy wykrywaniu przez mDNS identyfikuje cele po stabilnym **Google Cast TXT id**, nie adresie IP, więc po zmianie adresu DHCP nie tracisz przypiętych ulubionych. Wspiera też starsze ulubione identyfikowane nazwą w MicCast 1.0.
+Wersja 1.2 ma wyszukiwarkę, ulubione i ostatnio używane urządzenia. Na ekranie nadawania znajdują się **animowane słupki poziomu głosu** reagujące na mikrofon, **licznik czasu** oraz jeden przycisk STOP. Animacja korzysta z chwilowej głośności, nie nagrywa dodatkowych plików i nie wpływa na pakiety Opus. Przy wykrywaniu przez mDNS identyfikuje cele po stabilnym **Google Cast TXT id**, nie adresie IP, więc po zmianie adresu DHCP nie tracisz przypiętych ulubionych. Wspiera też starsze ulubione identyfikowane nazwą w MicCast 1.0.
 
 ### Protokół
 
@@ -24,13 +24,13 @@ Testy użytkownika na Pixelu 9 Pro (grudzień 2026):
 - Opóźnienie odczuwalne jako prawie niezauważalne.
 - STOP kończy sesję i przywraca normalne działanie głośnika.
 
-**Te testy dotyczyły nadajnika prototypowego. Interfejs MicCast 1.1 wymaga oddzielnego testu na telefonie.** Kompilacja w CI nie zastępuje testu sprzętowego.
+**Te testy dotyczyły nadajnika prototypowego. Interfejs MicCast 1.2 wymaga oddzielnego testu na telefonie.** Kompilacja w CI nie zastępuje testu sprzętowego.
 
 ## Pobieranie i instalacja
 
-W GitHub Actions wybierz **[Build MicCast 1.1](https://github.com/piotrnie95/AriaCast-app/actions/workflows/build-miccast-final.yml)**, otwórz udany build, pobierz artefakt `MicCast-1.1-APK`, rozpakuj ZIP i zainstaluj plik APK.
+W GitHub Actions wybierz **[Build MicCast 1.2](https://github.com/piotrnie95/AriaCast-app/actions/workflows/build-miccast-final.yml)**, otwórz udany build, pobierz artefakt `MicCast-1.2-APK`, rozpakuj ZIP i zainstaluj plik APK.
 
-Identyfikator pakietu debug i release jest taki sam: `com.aria.ariacast.miccast`. Wersja 1.1 ma kod wersji 110. Build debug ma w nazwie `-test`.
+Identyfikator pakietu debug i release jest taki sam: `com.aria.ariacast.miccast`. Wersja 1.2 ma kod wersji 120. Build debug ma w nazwie `-test`.
 
 **Uwaga dotycząca podpisu:** APK z Actions w trybie debug otrzymuje efemeryczny klucz debug. Android może odmówić aktualizacji wersji 1.0 lub kolejnej wersji testowej podpisanej innym kluczem. Wtedy trzeba odinstalować poprzednią aplikację (co usuwa lokalne ulubione). Dla ciągłych aktualizacji docelowo stosuj podpisane release z tym samym kluczem.
 
