@@ -44,6 +44,8 @@ fun AriaApp(controller: AppController) {
 
 shutil.copyfile(root / "final_ui/MicCastHomeScreen.kt", screen)
 shutil.copyfile(root / "final_ui/NativeCastAudioActivity.kt", native)
+voice_bars = root / "app/src/main/java/com/aria/ariacast/cast/MicCastVoiceBars.kt"
+shutil.copyfile(root / "final_ui/MicCastVoiceBars.kt", voice_bars)
 pmain.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(root / "final_ui/MicCastMainActivity.kt", pmain)
 shutil.copyfile(root / "final_ui/MicCastTargetIdentity.kt", pidentity)
@@ -97,7 +99,7 @@ gradle=pgradle.read_text(encoding="utf-8")
 # prevents the first signed release from conflicting with AriaCast upstream.
 gradle=one(gradle,'applicationId = "com.aria.ariacast"','applicationId = "com.aria.ariacast.miccast"',pgradle)
 gradle=one(gradle,'applicationIdSuffix = ".nativeopus"','applicationIdSuffix = ""',pgradle)
-gradle=one(gradle,'versionCode = 19','versionCode = 110',pgradle)
-gradle=one(gradle,'versionName = "2.0.1"','versionName = "1.1.0"',pgradle)
+gradle=one(gradle,'versionCode = 19','versionCode = 120',pgradle)
+gradle=one(gradle,'versionName = "2.0.1"','versionName = "1.2.0"',pgradle)
 pgradle.write_text(gradle, encoding="utf-8")
-print("MicCast 1.1: standalone discovery, stable Cast IDs, minimal permissions, GPL notice, native Opus.")
+print("MicCast 1.2: native Opus + minimal UI with responsive level bars and timer.")
