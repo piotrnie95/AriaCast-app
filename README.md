@@ -1,3 +1,7 @@
+> **MicCast (nieoficjalna wersja pochodna AriaCast):** aplikacja na Androida do natychmiastowego przekazywania głosu z mikrofonu na głośniki i grupy Google Cast przez Opus / Cast Streaming, bez Google Home. [Instrukcja, funkcje i instalacja MicCast 1.1](MICCAST_README_PL.md). Kod dziedziczy licencję **GPL-3.0** z AriaCast. Wersja 1.1 jest obecnie testowa i nie stanowi oficjalnego wydania AriaCast.
+
+---
+
 <div align="center">
 
   <h1>AriaCast for Android</h1>
