@@ -68,6 +68,25 @@ for permission in (
     line = f'    <uses-permission android:name="android.permission.{permission}" />'
     # Templated exact XML declarations in make_miccast.py
     manifest = one(manifest, line, '', pmanifest)
+# The upstream dependencies may merge WorkManager's background permissions
+# even though MicCast has no boot receiver or background worker.
+# Explicitly discard these merged permissions for this foreground-only app.
+manifest = one(
+    manifest,
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">',
+    pmanifest
+)
+markers = ''.join(
+    '    <uses-permission android:name="android.permission.' + p + '" tools:node="remove" />\\n'
+    for p in (
+        'RECEIVE_BOOT_COMPLETED', 'WAKE_LOCK', 'POST_NOTIFICATIONS',
+        'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',
+        'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'FOREGROUND_SERVICE_CONNECTED_DEVICE',
+        'FOREGROUND_SERVICE_MEDIA_PROJECTION'
+    )
+)
+manifest = manifest.replace('    <application', markers + '    <application', 1)
 ET.fromstring(manifest)
 pmanifest.write_text(manifest, encoding="utf-8")
 
