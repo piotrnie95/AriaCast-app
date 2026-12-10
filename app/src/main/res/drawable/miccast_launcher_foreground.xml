@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Capsule: microphone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 C46,26 41,32 41,40 L41,56 C41,64 46,69 54,69 C62,69 67,64 67,56 L67,40 C67,32 62,26 54,26 Z"/>
+    <!-- Stem -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M54,79 L54,87 M41,87 L67,87"/>
+    <!-- Pickup arc -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#5AE0C7"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M34,55 C34,69 42,78 54,78 C66,78 74,69 74,55"/>
+    <!-- Cast wave arcs -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#5AE0C7"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M26,43 C20,49 20,60 26,66 M82,43 C88,49 88,60 82,66"/>
+</vector>
