@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish v1.1.0 to GitHub Releases after phone tests"
+        description: "Publish v1.2.0 to GitHub Releases after phone tests"
         required: true
         type: boolean
         default: false
@@ -55,7 +55,7 @@ jobs:
             printf 'MYAPP_RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
           } > keystore.properties
           chmod 600 keystore.properties
-      - name: Apply MicCast 1.1 source patches
+      - name: Apply MicCast 1.2 source patches
         run: |
           python3 make_miccast.py .
           python3 make_miccast_streaming_probe.py .
@@ -75,15 +75,15 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/badging.txt
           grep -q "com.aria.ariacast.miccast" /tmp/badging.txt
-          grep -q "versionCode='110'" /tmp/badging.txt
+          grep -q "versionCode='120'" /tmp/badging.txt
           sha256sum "$APK" | tee /tmp/miccast-sha256.txt
           mkdir -p dist
-          cp "$APK" dist/MicCast-v1.1.0-signed.apk
+          cp "$APK" dist/MicCast-v1.2.0-signed.apk
           cp /tmp/miccast-sha256.txt dist/sha256.txt
       - name: Upload signed installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: MicCast-v1.1.0-signed
+          name: MicCast-v1.2.0-signed
           path: dist/*
           if-no-files-found: error
       - name: Publish GitHub release (only when explicitly chosen)
@@ -91,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.1.0 dist/MicCast-v1.1.0-signed.apk dist/sha256.txt --target "$GITHUB_SHA" --title "MicCast v1.1.0" --notes-file MICCAST_README_PL.md --draft
+          gh release create v1.2.0 dist/MicCast-v1.2.0-signed.apk dist/sha256.txt --target "$GITHUB_SHA" --title "MicCast v1.2.0" --notes-file MICCAST_README_PL.md --draft
       - name: Remove signing material from the runner
         if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/miccast/release.jks"
