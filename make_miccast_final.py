@@ -47,6 +47,9 @@ shutil.copyfile(root / "final_ui/NativeCastAudioActivity.kt", native)
 pmain.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(root / "final_ui/MicCastMainActivity.kt", pmain)
 shutil.copyfile(root / "final_ui/MicCastTargetIdentity.kt", pidentity)
+test = root / "app/src/test/java/com/aria/ariacast/miccast/MicCastTargetIdentityTest.kt"
+test.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(root / "final_ui/MicCastTargetIdentityTest.kt", test)
 
 manifest = pmanifest.read_text(encoding="utf-8")
 manifest = one(manifest,'android:label="MicCast Native Opus"','android:label="MicCast"',pmanifest)
