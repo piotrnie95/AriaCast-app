@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - make_miccast.py
+      - make_miccast_low_latency.py
       - .github/workflows/build-miccast.yml
   workflow_dispatch:
 
@@ -31,8 +32,10 @@ jobs:
         run: |
           command -v sdkmanager
           sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
-      - name: Apply MicCast patch
-        run: python3 make_miccast.py .
+      - name: Apply MicCast base and latency patches
+        run: |
+          python3 make_miccast.py .
+          python3 make_miccast_low_latency.py .
       - name: Build debug APK
         run: |
           chmod +x gradlew
@@ -49,6 +52,6 @@ jobs:
       - name: Upload MicCast APK
         uses: actions/upload-artifact@v4
         with:
-          name: MicCast-Pixel-APK
+          name: MicCast-LowLatency-APK
           path: app/build/outputs/apk/fdroid/debug/*.apk
           if-no-files-found: error
