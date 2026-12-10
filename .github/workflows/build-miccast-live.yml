@@ -1,0 +1,53 @@
+name: Build MicCast Live Google Home APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'miccast-mirror/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-miccast-live.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install Android 36
+        run: |
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build MicCast Live
+        run: |
+          chmod +x gradlew
+          ./gradlew :miccast-mirror:assembleDebug --no-daemon --stacktrace
+      - name: Verify installable APK
+        run: |
+          APK="$(find miccast-mirror/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | tee /tmp/permissions.txt
+          if grep -E 'BIND_NOTIFICATION_LISTENER_SERVICE|READ_PHONE_STATE|BLUETOOTH|NFC|READ_SMS|ACCESS_FINE_LOCATION|INTERNET' /tmp/permissions.txt; then
+            echo 'Unexpected sensitive permission in APK' >&2
+            exit 1
+          fi
+          sha256sum "$APK"
+      - name: Upload MicCast Live APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MicCast-Live-GoogleHome-APK
+          path: miccast-mirror/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
