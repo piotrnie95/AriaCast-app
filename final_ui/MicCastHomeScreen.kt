@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -41,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aria.ariacast.AudioCastService
 import com.aria.ariacast.DiscoveryState
 import com.aria.ariacast.Server
 import com.aria.ariacast.cast.NativeCastAudioActivity
@@ -76,7 +74,7 @@ fun MicCastHomeScreen(controller: AppController) {
     var recent by remember {
         mutableStateOf(runCatching {
             val arr = JSONArray(preferences.getString(PREF_RECENT, "[]") ?: "[]")
-            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { value -> value.isNotBlank() } }
         }.getOrDefault(emptyList()))
     }
     var search by remember { mutableStateOf("") }
