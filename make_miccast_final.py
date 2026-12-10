@@ -9,6 +9,8 @@ import xml.etree.ElementTree as ET
 
 root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
 papp = root / "app/src/main/java/com/aria/ariacast/ui/AriaApp.kt"
+pmain = root / "app/src/main/java/com/aria/ariacast/miccast/MicCastMainActivity.kt"
+pidentity = root / "app/src/main/java/com/aria/ariacast/miccast/MicCastTargetIdentity.kt"
 pmanifest = root / "app/src/main/AndroidManifest.xml"
 pgradle = root / "app/build.gradle.kts"
 native = root / "app/src/main/java/com/aria/ariacast/cast/NativeCastAudioActivity.kt"
@@ -32,21 +34,47 @@ import com.aria.ariacast.ui.home.MicCastHomeScreen
 /** One-screen MicCast UI: Cast speakers and groups, recent and favorite targets. */
 @Composable
 fun AriaApp(controller: AppController) {
-    MicCastHomeScreen(controller)
+    MicCastHomeScreen(
+        serverFlow = controller.servers,
+        discoveryFlow = controller.discoveryState,
+        onRefresh = { controller.refreshDiscovery() }
+    )
 }
 ''', encoding="utf-8")
 
 shutil.copyfile(root / "final_ui/MicCastHomeScreen.kt", screen)
 shutil.copyfile(root / "final_ui/NativeCastAudioActivity.kt", native)
+pmain.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(root / "final_ui/MicCastMainActivity.kt", pmain)
+shutil.copyfile(root / "final_ui/MicCastTargetIdentity.kt", pidentity)
 
 manifest = pmanifest.read_text(encoding="utf-8")
 manifest = one(manifest,'android:label="MicCast Native Opus"','android:label="MicCast"',pmanifest)
+# MicCast deliberately runs in the foreground only: no background microphone
+# services, system notification access, BOOT listener, or companion daemon.
+manifest = one(manifest, 'android:name=".AriaCastApp"', '', pmanifest)
+manifest = one(manifest, 'android:name=".MainActivity"', 'android:name=".miccast.MicCastMainActivity"', pmanifest)
+manifest = one(manifest, '''        <service android:name=".AudioCastService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+''', '', pmanifest)
+for permission in (
+    'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',
+    'POST_NOTIFICATIONS', 'WAKE_LOCK'
+):
+    line = f'    <uses-permission android:name="android.permission.{permission}" />\\n'
+    # Templated exact XML declarations in make_miccast.py
+    manifest = one(manifest, line, '', pmanifest)
 ET.fromstring(manifest)
 pmanifest.write_text(manifest, encoding="utf-8")
 
 gradle=pgradle.read_text(encoding="utf-8")
-gradle=one(gradle,'applicationIdSuffix = ".nativeopus"','applicationIdSuffix = ".miccast"',pgradle)
-gradle=one(gradle,'versionCode = 19','versionCode = 100',pgradle)
-gradle=one(gradle,'versionName = "2.0.1"','versionName = "1.0.0"',pgradle)
+# Keep debug/release package identity stable. Version 1.0 used
+# com.aria.ariacast.miccast via a debug suffix; moving to defaultConfig
+# prevents the first signed release from conflicting with AriaCast upstream.
+gradle=one(gradle,'applicationId = "com.aria.ariacast"','applicationId = "com.aria.ariacast.miccast"',pgradle)
+gradle=one(gradle,'applicationIdSuffix = ".nativeopus"','applicationIdSuffix = ""',pgradle)
+gradle=one(gradle,'versionCode = 19','versionCode = 110',pgradle)
+gradle=one(gradle,'versionName = "2.0.1"','versionName = "1.1.0"',pgradle)
 pgradle.write_text(gradle, encoding="utf-8")
-print("MicCast 1.0 UI: native Opus, one-tap device selection, favorites, recents and STOP.")
+print("MicCast 1.1: standalone discovery, stable Cast IDs, minimal permissions, GPL notice, native Opus.")
