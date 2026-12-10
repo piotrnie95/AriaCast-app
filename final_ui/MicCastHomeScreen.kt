@@ -2,6 +2,7 @@ package com.aria.ariacast.ui.home
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,10 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aria.ariacast.DiscoveryState
 import com.aria.ariacast.Server
+import com.aria.ariacast.ExtraFields
+import com.aria.ariacast.miccast.MicCastTargetIdentity
 import com.aria.ariacast.cast.NativeCastAudioActivity
-import com.aria.ariacast.ui.AppController
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
-import java.util.Locale
 
 /**
  * MicCast everyday-use screen. Reuses proven AriaCast Google Cast mDNS discovery,
@@ -58,16 +61,21 @@ private const val PREFS_NAME = "miccast_preferences"
 private const val PREF_FAVORITES = "favorite_devices"
 private const val PREF_RECENT = "recent_devices"
 
-private fun key(server: Server): String = server.name.trim().lowercase(Locale.ROOT)
+private fun key(server: Server): String = MicCastTargetIdentity.stableKey(server)
+private fun legacy(server: Server): String = MicCastTargetIdentity.legacyName(server)
 
 @Composable
-fun MicCastHomeScreen(controller: AppController) {
+fun MicCastHomeScreen(
+    serverFlow: StateFlow<List<Server>>,
+    discoveryFlow: StateFlow<DiscoveryState>,
+    onRefresh: () -> Unit
+) {
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
-    val rawServers by controller.servers.collectAsState()
-    val discovery by controller.discoveryState.collectAsState()
+    val rawServers by serverFlow.collectAsState()
+    val discovery by discoveryFlow.collectAsState()
     var favorites by remember {
         mutableStateOf(preferences.getStringSet(PREF_FAVORITES, emptySet())?.toSet() ?: emptySet())
     }
@@ -80,30 +88,24 @@ fun MicCastHomeScreen(controller: AppController) {
     var search by remember { mutableStateOf("") }
 
     val devices = remember(rawServers, favorites, recent, search) {
-        rawServers
-            .filter { it.platform == "Google Cast" && it.host.isNotBlank() }
-            .distinctBy { key(it) + "|" + it.host + "|" + it.port }
-            .filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }
-            .sortedWith(
-                compareBy<Server> { if (key(it) in favorites) 0 else 1 }
-                    .thenBy {
-                        val index = recent.indexOf(key(it))
-                        if (index >= 0) index else Int.MAX_VALUE
-                    }
-                    .thenBy { it.name.lowercase(Locale.ROOT) }
-            )
+        MicCastTargetIdentity.sortTargets(rawServers, favorites, recent, search)
     }
 
     fun toggleFavorite(device: Server) {
         val id = key(device)
-        val newValue = if (id in favorites) favorites - id else favorites + id
+        val isCurrentlyFavorite = favorites.any { MicCastTargetIdentity.matchesSavedKey(device, it) }
+        val newValue = if (isCurrentlyFavorite) favorites.filterNot {
+            MicCastTargetIdentity.matchesSavedKey(device, it)
+        }.toSet() else favorites + id
         favorites = newValue
         preferences.edit().putStringSet(PREF_FAVORITES, newValue.toSet()).apply()
     }
 
     fun start(device: Server) {
         val id = key(device)
-        recent = (listOf(id) + recent.filterNot { it == id }).take(8)
+        recent = (listOf(id) + recent.filterNot {
+            MicCastTargetIdentity.matchesSavedKey(device, it)
+        }).take(8)
         preferences.edit().putString(
             PREF_RECENT, JSONArray().apply { recent.forEach { put(it) } }.toString()
         ).apply()
@@ -131,7 +133,7 @@ fun MicCastHomeScreen(controller: AppController) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { controller.refreshDiscovery() }) {
+                IconButton(onClick = onRefresh) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Odśwież urządzenia")
                 }
             }
@@ -168,17 +170,18 @@ fun MicCastHomeScreen(controller: AppController) {
                 }
             } else {
                 Text(
-                    "Dotknij urządzenia, aby rozpocząć transmisję. Gwiazdka przypina ulubione.",
+                    "Wybierz głośnik lub grupę. Gwiazdka przypina ulubione.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 LazyColumn(
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(devices, key = { key(it) + "|" + it.host + "|" + it.port }) { device ->
-                        val isFavorite = key(device) in favorites
-                        val isRecent = key(device) in recent
+                    items(devices, key = { key(it) }) { device ->
+                        val isFavorite = favorites.any { MicCastTargetIdentity.matchesSavedKey(device, it) }
+                        val isRecent = MicCastTargetIdentity.savedPosition(device, recent) >= 0
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { start(device) }
                         ) {
@@ -205,6 +208,7 @@ fun MicCastHomeScreen(controller: AppController) {
                                         when {
                                             isFavorite -> "Ulubione"
                                             isRecent -> "Ostatnio używane"
+                                            ExtraFields.get(device.extra, "model")?.contains("group", ignoreCase = true) == true -> "Grupa Google Cast"
                                             else -> "Google Cast"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
@@ -223,6 +227,17 @@ fun MicCastHomeScreen(controller: AppController) {
                         }
                     }
                 }
+            }
+            TextButton(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                onClick = {
+                    context.startActivity(Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/piotrnie95/AriaCast-app/blob/main/MICCAST_README_PL.md")
+                    ))
+                }
+            ) {
+                Text("O MicCast · kod źródłowy · GPL-3.0", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
