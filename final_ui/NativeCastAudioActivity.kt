@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.Chronometer
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -44,6 +45,8 @@ class NativeCastAudioActivity : Activity() {
     private lateinit var report: TextView
     private lateinit var start: Button
     private lateinit var stop: Button
+    private lateinit var voiceBars: MicCastVoiceBars
+    private lateinit var clock: Chronometer
     private var host: String = ""
     private var castPort: Int = 8009
     private var speakerName: String = ""
@@ -80,6 +83,18 @@ class NativeCastAudioActivity : Activity() {
             setPadding(0, 0, 0, 24)
         }
         root.addView(report, LinearLayout.LayoutParams(-1, -2))
+        voiceBars = MicCastVoiceBars(this)
+        root.addView(
+            voiceBars,
+            LinearLayout.LayoutParams(-1, (90 * resources.displayMetrics.density).toInt())
+        )
+        clock = Chronometer(this).apply {
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, (22 * resources.displayMetrics.density).toInt())
+            base = SystemClock.elapsedRealtime()
+        }
+        root.addView(clock, LinearLayout.LayoutParams(-1, -2))
         stop = Button(this).apply {
             text = "STOP — rozłącz"
             textSize = 22f
@@ -91,7 +106,9 @@ class NativeCastAudioActivity : Activity() {
                 stopRequested = true
                 active.set(false)
                 isEnabled = false
-                show("Rozłączanie z " + speakerName + "...")
+                voiceBars.setActive(false)
+                clock.stop()
+                show("Rozłączanie…")
             }
         }
         root.addView(stop, LinearLayout.LayoutParams(-1, (88 * resources.displayMetrics.density).toInt()))
@@ -142,7 +159,10 @@ class NativeCastAudioActivity : Activity() {
         start.visibility = View.GONE
         start.isEnabled = false
         stop.isEnabled = true
-        show("Łączenie z " + speakerName + "…")
+        voiceBars.setActive(false)
+        clock.stop()
+        clock.base = SystemClock.elapsedRealtime()
+        show("Łączenie…")
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         worker = Thread({ stream() }, "MicCastNativeOpus").apply { start() }
     }
@@ -191,12 +211,21 @@ class NativeCastAudioActivity : Activity() {
             check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Nie udało się otworzyć mikrofonu" }
             recorder.startRecording()
             check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon nie rozpoczął nagrywania" }
+            runOnUiThread {
+                if (active.get() && !isFinishing && !isDestroyed) {
+                    voiceBars.setActive(true)
+                    clock.base = SystemClock.elapsedRealtime()
+                    clock.start()
+                    report.text = "● NADAJESZ"
+                }
+            }
 
             val mono=ByteArray(1920)   // 20ms mono at 48k
             val stereo=ByteArray(3840) // 20ms stereo
             val info=MediaCodec.BufferInfo()
             var inputCount=0L
             var lastSrAt=0L
+            var lastMeterAt=0L
 
             fun reportSender(now: Long) {
                 val seconds=(System.currentTimeMillis()/1000L)+2208988800L
@@ -255,6 +284,29 @@ class NativeCastAudioActivity : Activity() {
             while(active.get()) {
                 val n=recorder.read(mono,0,mono.size,AudioRecord.READ_BLOCKING)
                 if(n!=mono.size) throw IllegalStateException("Niepełna ramka mikrofonu $n/${mono.size}")
+                // Measure only ~60 samples per 20 ms frame for a cheap, responsive
+                // indicator. This never touches the samples sent to the Opus encoder.
+                val meterNow = SystemClock.elapsedRealtime()
+                if (meterNow - lastMeterAt >= 70L) {
+                    var sumSquares = 0.0
+                    var count = 0
+                    for (i in 0 until 960 step 16) {
+                        val sample = ((mono[2 * i + 1].toInt() shl 8) or
+                            (mono[2 * i].toInt() and 0xff)).toShort().toInt()
+                        val scaled = sample / 32768.0
+                        sumSquares += scaled * scaled
+                        count++
+                    }
+                    val rms = kotlin.math.sqrt(sumSquares / count)
+                    val db = 20.0 * kotlin.math.log10(rms.coerceAtLeast(0.000001))
+                    val level = ((db + 48.0) / 40.0).toFloat().coerceIn(0f, 1f)
+                    runOnUiThread {
+                        if (active.get() && !isFinishing && !isDestroyed) {
+                            voiceBars.setLevel(level)
+                        }
+                    }
+                    lastMeterAt = meterNow
+                }
                 for(i in 0 until 960) {
                     val low=mono[2*i];val high=mono[2*i+1]
                     stereo[4*i]=low;stereo[4*i+1]=high
@@ -271,7 +323,6 @@ class NativeCastAudioActivity : Activity() {
                 drain()
                 val now=SystemClock.elapsedRealtime()
                 if(frames>0 && now-lastSrAt>=500) reportSender(now)
-                if (frames > 0 && frames <= 3L) show("● Nadajesz na " + speakerName)
             }
         } catch(e: Exception) {
             Log.e("MicCastNative", "Cast Streaming audio failed", e)
@@ -286,6 +337,8 @@ class NativeCastAudioActivity : Activity() {
             try { client?.stop() } catch (_:Exception) {}
             try { client?.close() } catch (_:Exception) {}
             runOnUiThread {
+                voiceBars.setActive(false)
+                clock.stop()
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 start.isEnabled = true
                 stop.isEnabled = false
@@ -302,6 +355,8 @@ class NativeCastAudioActivity : Activity() {
         // Never keep recording or hold a Cast session when the user leaves this screen.
         stopRequested = true
         active.set(false)
+        if (::voiceBars.isInitialized) voiceBars.setActive(false)
+        if (::clock.isInitialized) clock.stop()
         super.onStop()
     }
 
