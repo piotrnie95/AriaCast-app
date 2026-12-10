@@ -72,7 +72,7 @@ class LiveActivity : Activity() {
 
         val scroller = ScrollView(this).apply {
             addView(root)
-            fillViewport = true
+            isFillViewport = true
         }
         setContentView(scroller)
     }
