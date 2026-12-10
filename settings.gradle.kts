@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AriaCast"
 include(":app")
+include(":miccast-mirror")
