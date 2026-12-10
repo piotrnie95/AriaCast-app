@@ -1,4 +1,4 @@
-name: Build MicCast 1.1
+name: Build MicCast 1.2
 on:
   push:
     branches: [main]
@@ -54,7 +54,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/badging.txt
           grep -q "com.aria.ariacast.miccast" /tmp/badging.txt
-          grep -q "versionCode='110'" /tmp/badging.txt
+          grep -q "versionCode='120'" /tmp/badging.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | tee /tmp/permissions.txt
           if grep -E 'BIND_NOTIFICATION_LISTENER_SERVICE|READ_PHONE_STATE|BLUETOOTH|NFC|READ_SMS|ACCESS_FINE_LOCATION|POST_NOTIFICATIONS|FOREGROUND_SERVICE|RECEIVE_BOOT_COMPLETED' /tmp/permissions.txt; then
             echo "Unexpected sensitive permission in APK" >&2
@@ -64,6 +64,6 @@ jobs:
       - name: Publish installable test APK
         uses: actions/upload-artifact@v4
         with:
-          name: MicCast-1.1-APK
+          name: MicCast-1.2-APK
           path: app/build/outputs/apk/fdroid/debug/*.apk
           if-no-files-found: error
