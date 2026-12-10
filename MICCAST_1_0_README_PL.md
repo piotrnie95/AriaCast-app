@@ -1,4 +1,4 @@
-# MicCast 1.0 — mikrofon Pixel → Google Cast bez Google Home
+> **Wersja archiwalna.** Aktualna dokumentacja: [MicCast 1.1](MICCAST_README_PL.md). Ten dokument opisuje prototyp 1.0 i pozostaje wyłącznie do porównań.\n\n# MicCast 1.0 — mikrofon Pixel → Google Cast bez Google Home
 
 MicCast powstał z [AriaCast](https://github.com/AriaCast/AriaCast-app) jako aplikacja do okazjonalnych, krótkich komunikatów głosowych w domu. **Nie wymaga utrzymywania sesji Cast pomiędzy komunikatami.**
 
