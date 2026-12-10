@@ -53,6 +53,7 @@ shutil.copyfile(root / "final_ui/MicCastTargetIdentityTest.kt", test)
 
 manifest = pmanifest.read_text(encoding="utf-8")
 manifest = one(manifest,'android:label="MicCast Native Opus"','android:label="MicCast"',pmanifest)
+manifest = one(manifest,'android:icon="@mipmap/ic_launcher"','android:icon="@mipmap/miccast_launcher"',pmanifest)
 # MicCast deliberately runs in the foreground only: no background microphone
 # services, system notification access, BOOT listener, or companion daemon.
 manifest = one(manifest, 'android:name=".AriaCastApp"', '', pmanifest)
