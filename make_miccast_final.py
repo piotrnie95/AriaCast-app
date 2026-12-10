@@ -65,7 +65,7 @@ for permission in (
     'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',
     'POST_NOTIFICATIONS', 'WAKE_LOCK'
 ):
-    line = f'    <uses-permission android:name="android.permission.{permission}" />\\n'
+    line = f'    <uses-permission android:name="android.permission.{permission}" />'
     # Templated exact XML declarations in make_miccast.py
     manifest = one(manifest, line, '', pmanifest)
 ET.fromstring(manifest)
