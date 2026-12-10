@@ -9,18 +9,29 @@
         <package android:name="com.google.android.apps.chromecast.app" />
     </queries>
     <application
-        android:label="MicCast Live Dx"
+        android:label="MicCast Live Quick"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".LiveActivity"
+            android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".MicQuickTileService"
+            android:label="MicCast — mikrofon"
+            android:icon="@android:drawable/ic_btn_speak_now"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service
             android:name=".LiveMicService"
             android:exported="false"
