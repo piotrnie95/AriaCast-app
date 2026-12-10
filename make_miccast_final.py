@@ -78,7 +78,7 @@ manifest = one(
     pmanifest
 )
 markers = ''.join(
-    '    <uses-permission android:name="android.permission.' + p + '" tools:node="remove" />\\n'
+    '    <uses-permission android:name="android.permission.' + p + '" tools:node="remove" />' + chr(10)
     for p in (
         'RECEIVE_BOOT_COMPLETED', 'WAKE_LOCK', 'POST_NOTIFICATIONS',
         'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MICROPHONE',
