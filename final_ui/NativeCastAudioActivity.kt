@@ -173,13 +173,7 @@ class NativeCastAudioActivity : Activity() {
             enc.configure(codecFormat,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
             enc.start()
             show("Koder Opus: $codecName. Negocjuję Cast Streaming...")
-            client=CastClient(host,castPort, object : CastListener {
-                override fun onDisconnected(reason: String) {
-                    if (active.getAndSet(false) && !stopRequested) {
-                        show("Połączenie z " + speakerName + " zostało przerwane: " + reason)
-                    }
-                }
-            })
+            client=CastClient(host,castPort)
             client.connect()
             val agreement=client.startRealAudioStream()
             if (!active.get()) return
