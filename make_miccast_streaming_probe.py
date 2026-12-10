@@ -112,7 +112,7 @@ rep(pcast,'    fun getStatus(): JsonObject = request(RECEIVER_ID, NS_RECEIVER, b
             val result = reply["result"]?.jsonPrimitive?.content ?: "brak"
             val details = if (result == "ok") {
                 val a = reply["answer"]?.jsonObject
-                "udpPort=\${a?.get("udpPort")}, sendIndexes=\${a?.get("sendIndexes")}, ssrcs=\${a?.get("ssrcs")}"
+                "udpPort=${a?.get("udpPort")}, sendIndexes=${a?.get("sendIndexes")}, ssrcs=${a?.get("ssrcs")}"
             } else reply["error"]?.toString()?.take(500) ?: "brak szczegółów"
             return "ANSWER: result=$result; $details"
         } finally {
@@ -135,7 +135,7 @@ rep(pui,'''    var addDialog by remember { mutableStateOf(false) }
 
     fun runProbe(server: Server, activeOffer: Boolean) {
         probeTarget = server
-        probeMessage = "Łączenie przez TLS z \${server.name}..."
+        probeMessage = "Łączenie przez TLS z ${server.name}..."
         probeIsBusy = true
         Thread({
             var client: CastClient? = null
@@ -143,15 +143,15 @@ rep(pui,'''    var addDialog by remember { mutableStateOf(false) }
                 client = CastClient(server.host, if (server.port > 0) server.port else 8009)
                 client.connect()
                 if (activeOffer) {
-                    "NEGOCJACJA: \${client.probeAudioOffer()}\\n\\nTo tylko OFFER/ANSWER, jeszcze bez dźwięku RTP."
+                    "NEGOCJACJA: ${client.probeAudioOffer()}\\n\\nTo tylko OFFER/ANSWER, jeszcze bez dźwięku RTP."
                 } else {
                     val availability = client.streamingAvailability()
-                    "Audio Cast Streaming 85CDB22F: \${availability[CastClient.AUDIO_STREAMING_APP]}\\n" +
-                    "A/V Cast Streaming 0F5096E8: \${availability[CastClient.VIDEO_STREAMING_APP]}\\n\\n" +
+                    "Audio Cast Streaming 85CDB22F: ${availability[CastClient.AUDIO_STREAMING_APP]}\\n" +
+                    "A/V Cast Streaming 0F5096E8: ${availability[CastClient.VIDEO_STREAMING_APP]}\\n\\n" +
                     "APP_AVAILABLE oznacza, że można spróbować uruchomienia. Nie oznacza jeszcze działającego audio."
                 }
             } catch (e: Exception) {
-                "BŁĄD: \${e.javaClass.simpleName}: \${e.message ?: "Nieznany błąd"}"
+                "BŁĄD: ${e.javaClass.simpleName}: ${e.message ?: "Nieznany błąd"}"
             } finally { try { client?.close() } catch (_: Exception) {} }
             Handler(Looper.getMainLooper()).post {
                 probeIsBusy = false
@@ -189,7 +189,7 @@ rep(pui,'''    if (addDialog) AddSpeakerDialog(controller) { addDialog = false }
     if (probeTarget != null) {
         AlertDialog(
             onDismissRequest = { if (!probeIsBusy) probeTarget = null },
-            title = { Text("Cast Streaming — \${probeTarget?.name ?: "głośnik"}") },
+            title = { Text("Cast Streaming — ${probeTarget?.name ?: "głośnik"}") },
             text = { Text(probeMessage ?: "Wykrywanie...") },
             confirmButton = {
                 if (!probeIsBusy && audioOnlyAvailable) {
