@@ -26,6 +26,8 @@ import android.widget.Toast
 import android.util.TypedValue
 
 class LiveActivity : Activity() {
+    companion object { const val EXTRA_TOGGLE_FROM_TILE = "pl.miccast.live.TOGGLE_FROM_TILE" }
+    private var openHomeAfterPermission = false
     private lateinit var status: TextView
     private lateinit var details: TextView
     private lateinit var levelMeter: ProgressBar
@@ -85,31 +87,25 @@ class LiveActivity : Activity() {
         details = info("Poziom sygnału pojawi się po włączeniu mikrofonu.", 14f)
         root.addView(details)
 
-        action("1. Włącz mikrofon") {
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                begin()
-            } else {
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 12)
-            }
+        action("START — mikrofon + Google Home") {
+            startMicrophone(openHome = true)
         }
-        action("2. Test dźwięku — krótki ton") {
+        action("Mikrofon ON (bez Google Home)") {
+            startMicrophone(openHome = false)
+        }
+        action("STOP — wyłącz mikrofon") {
+            stopMicrophone()
+        }
+        action("Otwórz Google Home — wybierz głośnik") {
+            openGoogleHome()
+        }
+        action("Test dźwięku — krótki ton") {
             playTestTone()
         }
-        action("3. Otwórz Google Home") {
-            val home = packageManager.getLaunchIntentForPackage("com.google.android.apps.chromecast.app")
-            if (home != null) {
-                startActivity(home)
-            } else {
-                Toast.makeText(this, "Otwórz aplikację Google Home ręcznie", Toast.LENGTH_LONG).show()
-            }
-        }
-        action("Zatrzymaj mikrofon") {
-            startService(Intent(this, LiveMicService::class.java).setAction(LiveMicService.ACTION_STOP))
-            status.text = "Mikrofon zatrzymany"
-        }
 
-        root.addView(info("DIAGNOSTYKA: najpierw sprawdź, czy pasek reaguje na Twój głos. Następnie zatrzymaj mikrofon i naciśnij Test dźwięku — usłyszysz krótki ton z wyjścia MEDIA.", 15f))
-        root.addView(info("W Google Home: Kitchen/Bathroom → Przesyłaj dźwięk → Przesyłaj audio. Powtórz test tonu, potem włącz mikrofon. Jeżeli ton słychać na Nest, ale głosu nie, problem dotyczy mikrofonu/przechwytywania. Jeżeli nie słychać nawet tonu, problem dotyczy przekazywania MEDIA przez Google Home.", 15f))
+        root.addView(info("PIERWSZE POŁĄCZENIE: START → w Google Home wybierz Kitchen/Bathroom → Przesyłaj dźwięk → wybierz MicCast i potwierdź zgodę Androida. To ostatnie wymaga ręcznego potwierdzenia.", 15f))
+        root.addView(info("KOLEJNE KOMUNIKATY: dopóki Google Home nadal przesyła dźwięk, używaj tylko Mikrofon ON i STOP (albo kafelka MicCast w szybkich ustawieniach). Nie trzeba ponownie wybierać głośnika.", 15f))
+        root.addView(info("Jeżeli transmisja zakończy się całkowicie, otwórz Google Home ponownie. Android nie udostępnia publicznego API do automatycznego zatwierdzenia przechwytywania audio.", 14f))
         root.addView(info("To nie jest zwykłe odtwarzanie WAV. Google Home może przesyłać dźwięk z wyjścia multimedialnego systemu innym protokołem. Ten tryb jest eksperymentalny i wymaga testu na Nest.", 13f))
         root.addView(info("Ważne: przed rozpoczęciem transmisji usłyszysz swój mikrofon także w głośniku telefonu. Po rozpoczęciu przesyłania Google Home powinien skierować dźwięk na wybrany Nest. Jeśli telefon zacznie piszczeć, natychmiast zatrzymaj mikrofon.", 13f, Color.rgb(135, 57, 0)))
 
@@ -118,6 +114,48 @@ class LiveActivity : Activity() {
             isFillViewport = true
         }
         setContentView(scroller)
+        handleTileAction(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleTileAction(intent)
+    }
+
+    private fun handleTileAction(entry: Intent?) {
+        if (entry?.getBooleanExtra(EXTRA_TOGGLE_FROM_TILE, false) != true) return
+        entry.removeExtra(EXTRA_TOGGLE_FROM_TILE)
+        if (LiveMicService.isRunning) stopMicrophone()
+        else startMicrophone(openHome = false)
+    }
+
+    private fun stopMicrophone() {
+        startService(Intent(this, LiveMicService::class.java).setAction(LiveMicService.ACTION_STOP))
+        status.text = "Wyłączanie mikrofonu…"
+    }
+
+    private fun startMicrophone(openHome: Boolean) {
+        openHomeAfterPermission = openHome
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startApproved()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 12)
+        }
+    }
+
+    private fun startApproved() {
+        begin()
+        if (openHomeAfterPermission) {
+            uiHandler.postDelayed({ openGoogleHome() }, 500L)
+        }
+        openHomeAfterPermission = false
+    }
+
+    private fun openGoogleHome() {
+        val home = packageManager.getLaunchIntentForPackage("com.google.android.apps.chromecast.app")
+        if (home != null) startActivity(home)
+        else Toast.makeText(this, "Otwórz Google Home ręcznie", Toast.LENGTH_LONG).show()
     }
 
     override fun onResume() {
@@ -192,8 +230,9 @@ class LiveActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 12 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            begin()
+            startApproved()
         } else if (requestCode == 12) {
+            openHomeAfterPermission = false
             status.text = "Bez dostępu do mikrofonu nie można nadawać."
         }
     }
