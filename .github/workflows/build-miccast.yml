@@ -23,11 +23,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK packages
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install build packages
         run: |
-          # GitHub-hosted Ubuntu runners ship with Android command-line tools.
           command -v sdkmanager
-          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Apply MicCast patch
         run: python3 make_miccast.py .
