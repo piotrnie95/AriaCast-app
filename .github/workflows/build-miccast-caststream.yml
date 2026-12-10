@@ -1,0 +1,61 @@
+name: Build MicCast Cast Streaming Probe APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - make_miccast.py
+      - make_miccast_streaming_probe.py
+      - .github/workflows/build-miccast-caststream.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Apply MicCast base
+        run: python3 make_miccast.py .
+      - name: Apply Cast Streaming diagnostic
+        run: python3 make_miccast_streaming_probe.py .
+      - name: Validate probe permissions
+        run: |
+          python3 -m py_compile make_miccast.py make_miccast_streaming_probe.py
+          grep -q 'GET_APP_AVAILABILITY' app/src/main/java/com/aria/ariacast/cast/CastClient.kt
+          grep -q 'AUDIO_STREAMING_APP' app/src/main/java/com/aria/ariacast/cast/CastClient.kt
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFdroidDebug --no-daemon --stacktrace
+      - name: Verify APK
+        run: |
+          APK="$(find app/build/outputs/apk/fdroid/debug -name '*.apk' -print -quit)"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | tee /tmp/permissions.txt
+          if grep -E 'BIND_NOTIFICATION_LISTENER_SERVICE|READ_PHONE_STATE|BLUETOOTH|NFC|READ_SMS|ACCESS_FINE_LOCATION' /tmp/permissions.txt; then
+            echo 'Unexpected sensitive permission in APK' >&2
+            exit 1
+          fi
+          sha256sum "$APK"
+      - name: Upload experiment APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MicCast-Cast-Streaming-Probe-APK
+          path: app/build/outputs/apk/fdroid/debug/*.apk
+          if-no-files-found: error
