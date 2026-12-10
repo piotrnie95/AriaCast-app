@@ -79,7 +79,7 @@ rep(pcast, '    fun probeAudioOffer(): String {',
             val response = answer.get(8, TimeUnit.SECONDS)
             val result = response["result"]?.jsonPrimitive?.content
             check(result == "ok") {
-                "Cast Streaming OFFER rejected: \${response["error"] ?: response["result"]}"
+                "Cast Streaming OFFER rejected: ${response["error"] ?: response["result"]}"
             }
             val configuration = response["answer"]?.jsonObject
                 ?: error("No answer payload in receiver response")
@@ -116,11 +116,10 @@ rep(pui,'''                        TextButton(onClick = { runProbe(server, false
                         }) {
                             Text("🎙 Opus LIVE — mikrofon (eksperyment)")
                         }''')
-rep(pmanifest, '        <activity\n            android:name=".MainActivity"',
+rep(pmanifest, '        <activity android:name=".MainActivity"',
 '''        <activity android:name=".cast.NativeCastAudioActivity"
             android:exported="false" />
-        <activity
-            android:name=".MainActivity"''')
+        <activity android:name=".MainActivity"''')
 rep(pmanifest, 'android:label="MicCast Stream Probe"', 'android:label="MicCast Native Opus"')
 rep(pgradle,'applicationIdSuffix = ".streamprobe"',
     'applicationIdSuffix = ".nativeopus"')
