@@ -1,4 +1,4 @@
-name: Build MicCast 1.0
+name: Build MicCast 1.1
 on:
   push:
     branches: [main]
@@ -41,9 +41,12 @@ jobs:
           python3 make_miccast_native_opus.py .
           python3 make_miccast_final.py .
           python3 -m py_compile make_miccast.py make_miccast_streaming_probe.py make_miccast_native_opus.py make_miccast_final.py
-      - name: Build APK
+      - name: Unit tests — Cast device identity and favorites
         run: |
           chmod +x gradlew
+          ./gradlew :app:testFdroidDebugUnitTest --tests com.aria.ariacast.miccast.MicCastTargetIdentityTest --no-daemon --stacktrace
+      - name: Build APK
+        run: |
           ./gradlew :app:assembleFdroidDebug --no-daemon --stacktrace
       - name: Verify package and permissions
         run: |
@@ -51,8 +54,9 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/badging.txt
           grep -q "com.aria.ariacast.miccast" /tmp/badging.txt
+          grep -q "versionCode='110'" /tmp/badging.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | tee /tmp/permissions.txt
-          if grep -E 'BIND_NOTIFICATION_LISTENER_SERVICE|READ_PHONE_STATE|BLUETOOTH|NFC|READ_SMS|ACCESS_FINE_LOCATION' /tmp/permissions.txt; then
+          if grep -E 'BIND_NOTIFICATION_LISTENER_SERVICE|READ_PHONE_STATE|BLUETOOTH|NFC|READ_SMS|ACCESS_FINE_LOCATION|POST_NOTIFICATIONS|FOREGROUND_SERVICE|RECEIVE_BOOT_COMPLETED' /tmp/permissions.txt; then
             echo "Unexpected sensitive permission in APK" >&2
             exit 1
           fi
@@ -60,6 +64,6 @@ jobs:
       - name: Publish installable test APK
         uses: actions/upload-artifact@v4
         with:
-          name: MicCast-1.0-APK
+          name: MicCast-1.1-APK
           path: app/build/outputs/apk/fdroid/debug/*.apk
           if-no-files-found: error
