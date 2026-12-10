@@ -131,7 +131,9 @@ class NativeCastAudioActivity : Activity() {
     }
 
     private fun show(message: String) {
-        runOnUiThread { if (::report.isInitialized) report.text=message }
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed && ::report.isInitialized) report.text = message
+        }
     }
 
     private fun start() {
@@ -171,7 +173,13 @@ class NativeCastAudioActivity : Activity() {
             enc.configure(codecFormat,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
             enc.start()
             show("Koder Opus: $codecName. Negocjuję Cast Streaming...")
-            client=CastClient(host,castPort)
+            client=CastClient(host,castPort, object : CastListener {
+                override fun onDisconnected(reason: String) {
+                    if (active.getAndSet(false) && !stopRequested) {
+                        show("Połączenie z " + speakerName + " zostało przerwane: " + reason)
+                    }
+                }
+            })
             client.connect()
             val agreement=client.startRealAudioStream()
             if (!active.get()) return
@@ -297,6 +305,8 @@ class NativeCastAudioActivity : Activity() {
     }
 
     override fun onStop() {
+        // Never keep recording or hold a Cast session when the user leaves this screen.
+        stopRequested = true
         active.set(false)
         super.onStop()
     }
